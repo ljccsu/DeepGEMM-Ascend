@@ -128,10 +128,16 @@ struct GemmArgs {
 
 } // namespace deep_gemm
 
+// COMPAT93_FMT_NS: Place formatter specializations in namespace fmt when <format>
+// is emulated with torch's bundled fmt, and use non-static const format() for C++20/fmt compatibility.
+#if defined(FMT_VERSION) && !defined(__cpp_lib_format)
+namespace fmt {
+#else
 namespace std {
+#endif
 
-template <> struct formatter<deep_jit::ascend::LaunchOptions> : formatter<string_view> {
-    static auto format(const deep_jit::ascend::LaunchOptions& value, format_context& context)  {
+template <> struct formatter<deep_jit::ascend::LaunchOptions> : formatter<std::string_view> {
+    auto format(const deep_jit::ascend::LaunchOptions& value, format_context& context) const {
         auto out = std::format_to(context.out(), "LaunchOptions(num_blocks={}",
                                   value.num_blocks ? std::to_string(*value.num_blocks) : "unset");
         if (value.num_ubuf_bytes)
@@ -142,26 +148,25 @@ template <> struct formatter<deep_jit::ascend::LaunchOptions> : formatter<string
     }
 };
 
-template <> struct formatter<deep_gemm::GemmDesc> : formatter<string_view> {
-    static auto format(deep_gemm::GemmDesc v, format_context& context)  {
-        std::format_to(context.out(),
-                       "GemmDesc(m={}, n={}, k={}, cd_dtype={}, major_a={}, major_b={}, acc={}, "
-                       "epilogue_type={}, compiled_dims='{}', gemm_type={}",
-                       v.m, v.n, v.k, deep_gemm::GemmDesc::dtype_to_kernel_type(v.cd_dtype), v.major_a, v.major_b,
-                       v.acc, v.epilogue_class->get_epilogue_operator_type(), v.compiled_dims, v.gemm_type);
+template <> struct formatter<deep_gemm::GemmDesc> : formatter<std::string_view> {
+    auto format(deep_gemm::GemmDesc v, format_context& context) const {
+        auto out = std::format_to(context.out(),
+                                  "GemmDesc(m={}, n={}, k={}, cd_dtype={}, major_a={}, major_b={}, acc={}, "
+                                  "epilogue_type={}, compiled_dims='{}', gemm_type={}",
+                                  v.m, v.n, v.k, deep_gemm::GemmDesc::dtype_to_kernel_type(v.cd_dtype), v.major_a, v.major_b,
+                                  v.acc, v.epilogue_class->get_epilogue_operator_type(), v.compiled_dims, v.gemm_type);
         if (is_m_grouped(v.gemm_type))
-            std::format_to(context.out(), ", num_groups={}, expected_m={}", v.num_groups, v.expected_m);
+            out = std::format_to(out, ", num_groups={}, expected_m={}", v.num_groups, v.expected_m);
         if (is_k_grouped(v.gemm_type))
-            std::format_to(context.out(), ", num_groups={}, expected_k={}", v.num_groups, v.expected_k);
+            out = std::format_to(out, ", num_groups={}, expected_k={}", v.num_groups, v.expected_k);
         if (is_batched(v.gemm_type))
-            std::format_to(context.out(), ", batch={}", v.num_groups);
-        std::format_to(context.out(), ")");
-        return context.out();
+            out = std::format_to(out, ", batch={}", v.num_groups);
+        return std::format_to(out, ")");
     }
 };
 
-template <> struct formatter<deep_gemm::GemmConfig> : formatter<string_view> {
-    static auto format(deep_gemm::GemmConfig v, format_context& context)  {
+template <> struct formatter<deep_gemm::GemmConfig> : formatter<std::string_view> {
+    auto format(deep_gemm::GemmConfig v, format_context& context) const {
         return std::format_to(context.out(),
                               "GemmConfig(block={}x{}x{}, mad={}x{}x{}, l1_stages={}, l0_stages={}, "
                               "epi_stages={}, l1_sf_stages={}, sf_k_blocks={}, l2_ctrl={}/{}/{}, direct_store={}, resident={}/{}/{}, dual_aiv_dequant={}, launch_options={})",
@@ -171,4 +176,8 @@ template <> struct formatter<deep_gemm::GemmConfig> : formatter<string_view> {
     }
 };
 
+#if defined(FMT_VERSION) && !defined(__cpp_lib_format)
+} // namespace fmt
+#else
 } // namespace std
+#endif

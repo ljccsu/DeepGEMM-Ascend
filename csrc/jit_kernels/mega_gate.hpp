@@ -92,8 +92,11 @@ static void __instantiate() {{
         has_bias, has_image_bias, has_mask, has_fixed_routing,
         has_physical_map, has_unmapped_output, has_random_routing, num_rows, args.num_k_splits, pipeline);
     // Bisheng 15 VF-call loop specialization allocates a stack for the single-row gate.
+    // COMPAT93_MEGAGATE_CXX17: trailing -std=c++17 overrides global -std=c++20 to avoid
+    // Bisheng 15 x GCC 12 <bits/stl_pair.h> C++20 requires-clause misparse.
     const deep_jit::Ascend::CompilerOptions compiler_options{
-        .extra_bisheng_flags = {"-fno-fast-math", "-mllvm", "-cce-loop-vfcall-specialization=false"}};
+        .extra_bisheng_flags = {"-fno-fast-math", "-mllvm", "-cce-loop-vfcall-specialization=false",
+                                "-std=c++17"}};
     if (runtime->get_dry_run()) {
         jit->compile_without_load("mega_gate", code, compiler_options);
         return;

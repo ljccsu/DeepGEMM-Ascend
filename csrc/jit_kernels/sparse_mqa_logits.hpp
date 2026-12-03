@@ -83,11 +83,18 @@ static void __instantiate() {{
 }}
 )",
         is_fp4 ? "true" : "false", num_heads, sparse_block_kv);
+    // COMPAT93_SMQA_CXX17: Bisheng 15 (CANN 9.3) misparses the C++20 constrained
+    // copy-assignment overloads in GCC 12's <bits/stl_pair.h> ("class member cannot
+    // be redeclared" at stl_pair.h:326/330) when this header chain pulls in
+    // <utility> via CANN's kernel_operator_data_copy_impl.h. Demoting only this
+    // kernel to c++17 clears it while keeping global -std=c++20 for other kernels.
+    const deep_jit::Ascend::CompilerOptions compiler_options{
+        .extra_bisheng_flags = {"-std=c++17"}};
     if (runtime->get_dry_run()) {
-        jit->compile_without_load("sparse_mqa_logits", code);
+        jit->compile_without_load("sparse_mqa_logits", code, compiler_options);
         return;
     }
-    const auto kernel = jit->compile("sparse_mqa_logits", code);
+    const auto kernel = jit->compile("sparse_mqa_logits", code, compiler_options);
     const uint32_t data_bytes = layout::sparse_mqa_logits::kHeadDim / (is_fp4 ? 2 : 1);
     jit->launch(kernel, {.num_blocks = static_cast<int>(num_ai_cores), .num_ubuf_bytes = layout::sparse_mqa::kSparseUBBytes},
                 gm_ptr<uint8_t>{data_bytes, reinterpret_cast<uintptr_t>(q)},
